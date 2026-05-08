@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BIMBEL CERDAS NTB - CAT TWK 2</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root { 
+            --primary: #000000; 
+            --accent: #d4af37;  
+            --bg: #f0f4f8; 
+            --white: #ffffff; 
+        }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); margin: 0; user-select: none; }
+        header { background: var(--primary); color: white; padding: 1rem 5%; display: flex; justify-content: space-between; align-items: center; border-bottom: 4px solid var(--accent); position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .container { max-width: 800px; margin: 2rem auto; padding: 0 20px; }
+        .login-card, .card { background: var(--white); padding: 2rem; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; }
+        input[type="text"] { width: 100%; padding: 12px; margin: 20px 0; border: 2px solid #ddd; border-radius: 8px; font-size: 1rem; box-sizing: border-box; }
+        .btn { background: var(--primary); color: white; border: none; padding: 12px 30px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.3s; border: 1px solid var(--accent); }
+        .btn:hover { background: #333; transform: translateY(-2px); }
+        .question-box { background: var(--white); padding: 2rem; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); margin-bottom: 1.5rem; text-align: left; }
+        .option { display: block; width: 100%; padding: 15px; margin: 10px 0; text-align: left; background: #f8f9fa; border: 2px solid #eee; border-radius: 10px; cursor: pointer; transition: 0.2s; box-sizing: border-box; }
+        .option:hover { background: #e9ecef; border-color: var(--accent); }
+        .option.selected { background: #fff4d1; border-color: var(--accent); font-weight: bold; }
+        
+        .grid-nav { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(35px, 1fr)); 
+            gap: 8px; 
+            margin-top: 2rem; 
+            justify-content: center; 
+        }
+        .nav-item { 
+            width: 35px; 
+            height: 35px; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #ddd; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            font-size: 0.8rem; 
+            font-weight: bold;
+            transition: 0.2s; 
+        }
+        .nav-item.active { background: var(--primary); color: white; border: 1px solid var(--accent); }
+        .nav-item.answered { background: #27ae60; color: white; }
+        
+        .nav-buttons { display: flex; justify-content: space-between; margin-top: 2rem; }
+        #timer { font-weight: bold; color: var(--accent); font-size: 1.2rem; }
+        #result-screen { display: none; }
+        .pembahasan { background: #e8f4fd; padding: 15px; border-radius: 8px; margin-top: 10px; text-align: left; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="font-weight: bold; letter-spacing: 1px;">BIMBEL CERDAS NTB</div>
+    <div id="timer">30:00</div>
+</header>
+
+<div class="container">
+    <div id="start-screen" class="login-card">
+        <h2 style="color:var(--primary)">Latihan TWK 1</h2>
+        <div style="text-align: left; background: #f9f9f9; padding: 20px; border-radius: 10px; margin-bottom: 25px; border-left: 5px solid var(--accent); font-size: 0.9rem;">
+            <h4 style="margin-top: 0; color: var(--primary);">📝 Petunjuk & Skor:</h4>
+            <ul style="padding-left: 20px;">
+                <li>Waktu: <b>40 Menit</b></li>
+                <li>Benar: <b>+5</b> | Salah/Kosong: <b>0</b></li>
+                <li>Soal akan pindah otomatis setelah Anda memilih jawaban.</li>
+            </ul>
+        </div>
+        <input type="text" id="userName" placeholder="Ketik Nama Lengkap Anda...">
+        <button class="btn" onclick="startQuiz()" style="width: 100%; padding: 18px;">MULAI SIMULASI</button>
+    </div>
+
+    <div id="quiz-screen" style="display:none">
+        <div id="question-container"></div>
+        <div class="nav-buttons">
+            <button class="btn" onclick="prev()">Kembali</button>
+            <button class="btn" onclick="next()" id="nextBtn">Lanjut</button>
+        </div>
+        <div class="grid-nav" id="grid-nav"></div>
+        <button class="btn" onclick="tryFinish()" style="width: 100%; margin-top: 2rem; background: #c0392b;">Selesai & Kirim Jawaban</button>
+    </div>
+
+    <div id="result-screen">
+        <div class="card">
+            <h2 style="color:var(--primary)">Hasil Simulasi CAT</h2>
+            <p>Nama: <span id="display-name" style="font-weight:bold"></span></p>
+            <div style="font-size: 3rem; font-weight: bold; color: var(--accent); margin: 1rem 0;" id="final-score">0</div>
+            <p id="status-sheet" style="font-size: 0.8rem; color: #7f8c8d;">Data sedang diproses...</p>
+            <button class="btn" onclick="downloadPDF()">Unduh PDF</button>
+            <button class="btn" onclick="location.reload()" style="background:#7f8c8d">Ulangi</button>
+            <div id="review-area"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SCRIPT_URL = "URL_DI_SINI"; 
+    let currentIdx = 0;
+    let answers = {};
+    let timeLeft = 2400; 
+    let timerInterval;
+    let isFinished = false;
+
+    const rawData = [
+    {
+        q: "1. Seorang politisi yang terkenal dengan kebijakan proteksionismenya, sering mengecam perusahaan asing dan mendukung regulasi yang menguntungkan industri lokal. Dia juga memimpin gerakan untuk memperkuat identitas nasional. Kebijakan dan pandangannya mengindikasikan ...",
+        opts: [
+            {t: "A. Nasionalisme", s: 5},
+            {t: "B. Cinta produk lokal", s: 0},
+            {t: "C. Patriotisme", s: 0},
+            {t: "D. Bela Negara", s: 0},
+            {t: "E. Cinta produk local", s: 0}
+        ],
+        p: "Kebijakan proteksionis dan penekanan pada identitas nasional menunjukkan nasionalisme, yang sering terkait dengan upaya memprioritaskan kepentingan negara sendiri."
+    },
+    {
+        q: "2. Kantor tempat anda bekerja ingin meningkatkan pemahaman dan apresiasi terhadap keberagaman di antara pegawainya. Bagaimana cara terbaik untuk menyelenggarakan pelatihan keberagaman tersebut...",
+        opts: [
+            {t: "A. Hanya menyediakan pelatihan untuk kelompok tertentu yang dianggap membutuhkannya", s: 0},
+            {t: "B. Menyelenggarakan pelatihan secara bertahap sesuai dengan pengelompokkan agama dan etnis yang telah terdata", s: 0},
+            {t: "C. Mengorganisir pelatihan yang inklusif dan melibatkan semua pegawai", s: 5},
+            {t: "D. Memisahkan pegawai berdasarkan latar belakang etnis atau agama selama pelatihan agar tidak terjadi konflik", s: 0},
+            {t: "E. Menolak melibatkan pegawai dari kelompok tertentu", s: 0}
+        ],
+        p: "Pelatihan keberagaman yang inklusif dan melibatkan semua pegawai mencerminkan Bhineka Tunggal Ika dengan mendukung pemahaman dan apresiasi terhadap keberagaman di lingkungan PNS."
+    },
+    {
+        q: "3. Salah satu kedudukan pancasila adalah sebagai dasar negara, artinya pancasila harus dijadikan sebagai dasar dalam setiap kebijakan dalam mengatur pemerintahan negara. Berikut ini merupakan implementasi sila kerakyatan yang dipimpin oleh hikmat kebijaksanaan dalam permusyawaratan perwakilan adalah dengan.....",
+        opts: [
+            {t: "A. Keputusan yang dibuat oleh pemerintah harus memuaskan seluruh masyarakat tanpa terkecuali", s: 0},
+            {t: "B. Membatasi partisipasi rakyat dalam pengambilan keputusan", s: 0},
+            {t: "C. Mendorong keterlibatan rakyat dalam perumusan kebijakan melalui perwakilan", s: 5},
+            {t: "D. Memperhatikan aspirasi masyarakat dalam pengambilan keputusan yang tidak bersifat strategis", s: 0},
+            {t: "E. Menetapkan beberapa kebijakan tanpa perlu melibatkan atau mempertimbangkan kepentingan rakyat", s: 0}
+        ],
+        p: "Penerapan Sila Keempat mengharuskan adanya partisipasi rakyat dalam proses perumusan kebijakan."
+    },
+    {
+        q: "4. Mengapa peran Aparatur Sipil Negara (ASN) penting dalam upaya bela negara....",
+        opts: [
+            {t: "A. Peran ASN terbatas pada administrasi pemerintahan dan tidak memiliki kaitan langsung dengan upaya bela Negara", s: 0},
+            {t: "B. ASN membantu dalam penyusunan kebijakan public yang mendukung stabilitas dan pertahanan nasional", s: 5},
+            {t: "C. ASN hanya berperan dalam menyediakan layanan public dan tidak terkait langsung dengan kegiatan bela Negara", s: 0},
+            {t: "D. ASN bertanggung jawab atas pelaksanaan dan pengawasan program-program nasional yang berkontribusi pada kekuatan sosial-ekonomi Negara, yang merupakan bagian dari strategi bela Negara", s: 0},
+            {t: "E. ASN bertugas mengkoordinasikan kegiatan pertahanan dengan lembaga militer, meskipun bukan bagian dari struktur militer.", s: 0}
+        ],
+        p: "Jawaban ini menunjukkan bahwa ASN tidak hanya terlibat dalam administrasi, tetapi juga berperan aktif dalam pengembangan kebijakan yang mendukung kekuatan nasional, termasuk aspek pertahanan. ASN mendukung fondasi negara melalui berbagai program dan inisiatif yang memperkuat sosial, ekonomi, dan infrastruktur, yang semuanya vital untuk kekuatan dan stabilitas nasional."
+    },
+    {
+        q: "5. Mengapa kesadaran berbangsa dan bernegara sebagai salah satu nilai inti bela negara mengalami penurunan khususnya pada masyarakat yang tinggal di daerah perkotaan....",
+        opts: [
+            {t: "A. Karena masyarakat perkotaan lebih banyak terpapar dengan isu-isu politik dan sosial yang kompleks yang seringkali menimbulkan sikap skeptic atau kritis terhadap pemerintah", s: 0},
+            {t: "B. Akibat kemajuan teknologi dan media sosial yang membuat masyarakat perkotaan lebih terpapar dengan budaya global daripada budaya nasional", s: 5},
+            {t: "C. Karena masyarakat perkotaan lebih terfokus pada kehidupan individualistic dan matrealistik sehingga kurang memperhatikan nilai-nilai kebangsaan", s: 0},
+            {t: "D. Karena masyarakat perkotaan memiliki akses yang lebih terbatas terhadap pendidikan formal mengenai sejarah dan nilai-nilai kebangsaan", s: 0},
+            {t: "E. Ada kurangnya inisiatif dari pemerintah dalam menggalakkan program-program yang menumbuhkan kesadaran berbangsa dan bernegara di area perkotaan", s: 0}
+        ],
+        p: "Penurunan kesadaran berbangsa dan bernegara di kalangan masyarakat perkotaan seringkali disebabkan oleh kemajuan teknologi dan prevalensi media sosial. Ini membuat masyarakat perkotaan lebih terpapar dan terpengaruh oleh budaya global, yang terkadang mengesampingkan nilai-nilai kebangsaan dan patriotisme lokal. Paparan terhadap berbagai budaya melalui internet dan media sosial dapat menyebabkan masyarakat perkotaan lebih fokus pada tren global dan kurang terlibat dengan isu-isu lokal atau nasional."
+    },
+    {
+        q: "6. (1) Novel The Da Vinci Code merupakan karya Brown. (2) Dalam bidang musik Laskar Cinta adalah karya musisi Ahmad Dhani. (3) Kecenderungan Brown dan Ahmad Dhani mungkin terletak pada medianya. (4) Brown berkarya lewat sastra, sedangkan Dhani berkarya lewat musik. Kalimat utama paragraph tersebut adalah kalimat nomor....",
+        opts: [
+            {t: "A. 1 dan 4", s: 0},
+            {t: "B. 4", s: 0},
+            {t: "C. 3", s: 5},
+            {t: "D. 2", s: 0},
+            {t: "E. 1", s: 0}
+        ],
+        p: "Kalimat utama dalam suatu paragraf adalah kalimat yang memberikan ide pokok atau gagasan utama dari keseluruhan paragraf tersebut. Melihat struktur dan isi dari paragraf yang diberikan: * Novel 'The Da Vinci Code' merupakan karya Brown. Dalam bidang musik 'Laskar Cinta' adalah karya musisi Ahmad Dhani. Kecenderungan Brown dan Ahmad Dhani mungkin terletak pada medianya. Brown berkarya lewat sastra, sedangkan Dhani berkarya lewat musik. * Kalimat nomor (3) memberikan ide atau gagasan yang menghubungkan kedua informasi sebelumnya tentang Brown dan Ahmad Dhani, menyoroti kecenderungan mereka dalam menggunakan media yang berbeda untuk berkarya. Sedangkan kalimat (1) dan (2) memberikan contoh spesifik dari karya masing-masing individu, dan kalimat (4) mengklarifikasi perbedaan media yang digunakan oleh kedua seniman tersebut. Dengan demikian, kalimat yang paling mungkin menjadi kalimat utama dalam konteks ini adalah pilihan C. 3."
+    },
+    {
+        q: "7. Andre akif dalam perkumpulan remaja di daerahnya. Untuk menciptakan suasana dan sikap bela negara harus melakukan kegiatan yang posistif. Berikut yang bukan termasuk nilai-nilai bela negara adalah ...",
+        opts: [
+            {t: "A. Patuh terhadap undang-undang yang berlaku", s: 5},
+            {t: "B. Kesadaran berbangsa dan bernegara", s: 0},
+            {t: "C. Rela berkorban demi kepentingan bangsa dan Negara", s: 0},
+            {t: "D. Rasa cinta tanah air yang tinggi terhadap Negara", s: 0},
+            {t: "E. Yakin bahwa pancasila sebagai ideology Negara yang harus diamalkan dalam kehidupan sehari-hari", s: 0}
+        ],
+        p: "Nilai-nilai bela Negara meliputi: * Rasa cinta tanah air yang tinggi terhadap Negara * Kesadaran berbangsa dan bernegara * Yakin bahwa pancasila sebagai ideology Negara yang harus diamalkan dalam kehidupan sehari-hari * Rela berkorban demi kepentingan bangsa dan Negara."
+    },
+    {
+        q: "8. Salah satu prinsip dasar demokrasi adalah partisipasi aktif masyarakat dalam pengambilan keputusan publik. Namun, dalam praktiknya, banyak negara demokrasi menghadapi tantangan berupa rendahnya tingkat partisipasi masyarakat, khususnya dalam pemilu. Jika Anda seorang pemimpin yang ingin meningkatkan partisipasi masyarakat, strategi mana yang paling mencerminkan prinsip demokrasi sekaligus efektif?",
+        opts: [
+            {t: "A. Mengadakan kampanye massal dengan hadiah menarik bagi pemilih yang datang ke tempat pemungutan suara.", s: 0},
+            {t: "B. Memberikan sanksi hukum kepada masyarakat yang tidak menggunakan hak pilihnya.", s: 0},
+            {t: "C. Melibatkan masyarakat dalam penyusunan kebijakan melalui forum diskusi publik dan survei.", s: 5},
+            {t: "D. Mengurangi jumlah tempat pemungutan suara untuk meningkatkan efisiensi proses pemilu.", s: 0},
+            {t: "E. Menunjuk wakil rakyat tanpa pemilihan untuk mempercepat pengambilan keputusan.", s: 0}
+        ],
+        p: "(Pilihan C benar karena pada dasarnya prinsip demokrasi tidak hanya sekedar pemilihan saja, namun juga transparansi dengan melibatkan masyarakat pada berbagai kebijakan pemerintah melalui forum diskusi publik maupun survei. Melalui forum diskusi publik ataupun survei, masyarakat dapat secara bebas memilih menjadi bagian dan berpartisipasi secara efektif dalam demokrasi). [cite: 86]"
+    },
+    {
+        q: "9. Usaha yang mencerminkan perwujudan semangat persatuan dan kesatuan di Indonesia adalah ...",
+        opts: [
+            {t: "A. Bu Sutarsih yang enggan divaksinasi karena takut meninggal dunia", s: 0},
+            {t: "B. Peristiwa sumpah pemuda yang dihadiri oleh perwakilan pemuda dari berbagai daerah", s: 5},
+            {t: "C. Peristiwa proklamasi kemerdekaan yang dipimpin oleh Presiden Soekarno", s: 0},
+            {t: "D. Soepomo yang menjadi salah satu tokoh bangsa yang mengusulkan sila-sila pancasila", s: 0},
+            {t: "E. Peristiwa supersemar yang menggulingkan kepemimpinan presiden Soekarno", s: 0}
+        ],
+        p: "Usaha yang mencerminkan perwujudan semangat persatuan dan kesatuan di Indonesia adalah peristiwa sumpah pemuda yang dihadiri oleh perwakilan pemuda dari berbagai daerah. Isi sumpah pemuda meliputi: 'Kami Putra dan Putri Indonesia, mengaku bertumpah darah yang satu, tanah air Indonesia.' 'Kami Putra dan Putri Indonesia, mengaku berbangsa yang satu, bangsa Indonesia.' 'Kami Putra dan Putri Indonesia, menjunjung bahasa persatuan, bahasa Indonesia."
+    },
+    {
+        q: "10. Selama krisis ekonomi, sekelompok pengusaha local memutuskan untuk tidak mengurangi jumlah karyawan meskipun menghadapi kerugian finansial. Mereka juga meluncurkan kampanye untuk mendukung produk buatan dalam negeri. Tindakan ini mencerminkan...",
+        opts: [
+            {t: "A. Nasionalisme dan patriotisme", s: 5},
+            {t: "B. Cinta tanah air dan nasionalisme", s: 0},
+            {t: "C. Cinta tanah air dan bela Negara", s: 0},
+            {t: "D. Bela Negara dan nasionalisme", s: 0},
+            {t: "E. Patriotisme dan cinta tanah air", s: 0}
+        ],
+        p: "Memilih produk lokal menunjukkan nasionalisme, sedangkan mempertahankan karyawan mencerminkan patriotisme dalam berkontribusi pada kesejahteraan masyarakat."
+    },
+    {
+        q: "11. Mengapa asas akuntabilitas penting bagi seorang ASN dalam menjalankan tugasnya....",
+        opts: [
+            {t: "A. Agar ASN selalu mematuhi instruksi atasan", s: 0},
+            {t: "B. Agar mereka dapat melaksanakan tugas dengan lebih mandiri", s: 0},
+            {t: "C. Untuk memastikan bahwa ASN dapat mempertanggungjawabkan tindakan dan keputusannya kepada masyarakat", s: 5},
+            {t: "D. Karena ASN perlu menunjukkan hasil kerja yang maksimal kepada atasan", s: 0},
+            {t: "E. Karena akuntabilitas, ASN dapat menghindari kesalahan dan kelalaian", s: 0}
+        ],
+        p: "Opsi C menyoroti pentingnya asas akuntabilitas dalam konteks pelayanan publik. Seorang ASN harus dapat mempertanggungjawabkan segala tindakan dan keputusannya kepada masyarakat, yang merupakan prinsip dasar dalam pemerintahan yang baik. Ini mencakup pertanggungjawaban atas keputusan, tindakan, dan juga penggunaan sumber daya publik."
+    },
+    {
+        q: "12. Bela negara bukan hanya dapat dilakukan dengan cara peperangan, tetapi juga dapat dilakukan dengan mengabdikan diri sesuai profesi, berikut ini merupakan contoh pengabdian sesuai profesi adalah....",
+        opts: [
+            {t: "A. Seorang dokter yang secara sukarela memberikan pelayanan kesehatan di daerah konflik atau daerah yang kekurangan fasilitas kesehatan", s: 5},
+            {t: "B. Seorang atlet yang memenangkan medali di kompetisi internasional untuk meningkatkan citra Negara", s: 0},
+            {t: "C. Seorang pengusaha yang mendirikan industry pertahanan untuk mendukung kekuatan militer Negara", s: 0},
+            {t: "D. Seorang guru yang memberikan pendidikan gratis kepada anak-anak di daerah terpencil", s: 0},
+            {t: "E. Seorang insinyur yang bekerja dalam proyek infrastruktur pemerintah untuk memperbaiki jaringan transportasi di daerah terpencil", s: 0}
+        ],
+        p: "Seorang dokter yang memberikan pelayanan kesehatan di daerah konflik atau daerah yang kekurangan fasilitas kesehatan merupakan contoh nyata dari pengabdian sesuai profesi dalam konteks bela negara. Tindakan ini tidak hanya membantu masyarakat yang membutuhkan, tetapi juga menunjukkan komitmen yang kuat terhadap kesejahteraan dan keamanan bangsa, yang merupakan inti dari bela negara. Meskipun opsi B, C, D, dan E juga menunjukkan bentuk pengabdian sesuai profesi, opsi A langsung berhubungan dengan aspek kesehatan dan keselamatan warga negara, yang merupakan salah satu pilar penting dalam bela negara."
+    },
+    {
+        q: "13. Salah satu tantangan dalam demokrasi adalah bagaimana pemerintah dapat menjaga kebebasan berpendapat tanpa mengabaikan stabilitas sosial. Jika di sebuah negara terjadi penyebaran berita hoaks yang memicu konflik antar kelompok, langkah mana yang paling sesuai dengan prinsip demokrasi untuk mengatasinya?",
+        opts: [
+            {t: "a. Membatasi kebebasan media sosial secara total untuk mencegah penyebaran hoaks.", s: 0},
+            {t: "b. Mendorong masyarakat untuk melaporkan berita hoaks sambil meningkatkan literasi digital.", s: 5},
+            {t: "c. Memberikan kontrol penuh kepada pemerintah untuk menyensor semua konten daring.", s: 0},
+            {t: "d. Melarang semua diskusi publik yang bersifat kontroversial di ruang publik dan media.", s: 0},
+            {t: "e. Mengabaikan isu tersebut demi menjaga kebebasan berbicara.", s: 0}
+        ],
+        p: "(Jawaban ini tepat karena dapat menjawab pertanyaan dengan baik. Dengan mengajak masyarakat untuk melaporkan berita hoaks sambil meningkatkan literasi digital, pemerintah tidak hanya sedang memerangi hoaks yang dapat memicu konflik itu sendiri, melainkan juga sedang mendorong partisipasi masyarakat dalam mengatasi hoaks."
+    },
+{
+        q: "14. Suatu siang, Geri bertemu dengan temannya di kantin sekolah. Ia bersama dengan beberapa temannya berniat untuk membeli bakso di kantin. Setelah mereka menyantap bakso, Geri kemudian membayar bakso tersebut dengan uang kas kelas yang ia pegang. Teman-temannya mengucapkan terima kasih kepada Geri karena sudah mentraktirnya. Dalam hati kecil Geri, ia sebenarnya takut karena sudah beberapa kali menggunakan uang kas kelas untuk kepentingannya sendiri. Nilai integritas yang diciderai pada kasus di atas adalah ...",
+        opts: [
+            {t: "A. Mandiri", s: 0},
+            {t: "B. Sederhana", s: 0},
+            {t: "C. Tanggung jawab", s: 0},
+            {t: "D. Jujur", s: 5},
+            {t: "E. Disiplin", s: 0}
+        ],
+        p: "Jujur adalah sikap yang sesuai antara perkataan dengan perbuatan."
+    },
+    {
+        q: "15. Seorang penulis terkenal sering menulis buku dan artikel yang mengkritik kebijakan pemerintah, tetapi juga memberikan solusi untuk perbaikan. Dia juga aktif dalam gerakan sosial untuk meningkatkan kesadaran politik. Sikap dan tindakannya menunjukkan ...",
+        opts: [
+            {t: "A. Kemanusiaan", s: 0},
+            {t: "B. Nasionalisme", s: 0},
+            {t: "C. Patriotisme", s: 5},
+            {t: "D. Cinta tanah air", s: 0},
+            {t: "E. Bela Negara", s: 0}
+        ],
+        p: "Kritik yang konstruktif terhadap pemerintah dan solusi yang ditawarkan adalah bentuk patriotisme, yang menunjukkan kepedulian terhadap perbaikan negara."
+    },
+    {
+        q: "16. Dalam konteks kepemimpinan, mengapa integritas dianggap sebagai komponen kunci.....",
+        opts: [
+            {t: "A. Karena menjamin keberhasilan finansial organisasi", s: 5},
+            {t: "B. Karena memungkinkan pemimpin untuk membuat keputusan yang populer", s: 0},
+            {t: "C. Karena integritas membantu pemimpin mempertahankan pengaruh jangka panjang", s: 0},
+            {t: "D. Karena menjamin pemimpin akan selalu membuat keputusan yang menguntungkan", s: 0},
+            {t: "E. Karena menunjukkan keahlian teknis pemimpin dalam bidangnya", s: 0}
+        ],
+        p: "Integritas membawa kepercayaan dan rasa hormat, yang penting untuk mempertahankan pengaruh dan keefektifan jangka panjang seorang pemimpin. Ini melebihi kepentingan jangka pendek atau keuntungan finansial."
+    },
+    {
+        q: "17. Sistem hukum di Indonesia menganut asas kedaulatan hukum, yang berarti hukum menjadi pedoman tertinggi dalam kehidupan berbangsa dan bernegara. Namun, dalam praktiknya, masih ditemukan kasus di mana hukum tidak ditegakkan secara adil. Berdasarkan teori supremasi hukum, langkah apa yang paling tepat untuk memperkuat penegakan hukum di Indonesia?",
+        opts: [
+            {t: "a. Memberikan kekuasaan lebih besar kepada lembaga eksekutif untuk mengatur penegakan hukum.", s: 0},
+            {t: "b. Meningkatkan independensi lembaga peradilan dari pengaruh politik atau ekonomi.", s: 5},
+            {t: "c. Mengurangi kewenangan lembaga legislatif untuk mengesahkan undang-undang baru.", s: 0},
+            {t: "d. Memberikan insentif kepada aparat hukum untuk mempercepat proses hukum.", s: 0},
+            {t: "e. Membatasi hak masyarakat untuk mengajukan banding guna mempercepat penyelesaian kasus.", s: 0}
+        ],
+        p: "(Independensi lembaga peradilan harus selalu ditekankan, karena pengadilan sendiri memang merupakan lembaga independent yang bebas daru intervensi pihak manapun)."
+    },
+    {
+        q: "18. Dalam implementasi sistem hukum di Indonesia, sering kali terjadi kesenjangan antara hukum yang tertulis (law in books) dan pelaksanaannya (law in action). Misalnya, meskipun korupsi dianggap sebagai kejahatan berat, kasus korupsi masih terus terjadi. Apa langkah strategis yang dapat dilakukan untuk mengatasi kesenjangan ini?",
+        opts: [
+            {t: "a. Memperbanyak peraturan baru yang lebih ketat terkait tindak pidana korupsi.", s: 0},
+            {t: "b. Meningkatkan transparansi proses hukum dan melibatkan pengawasan masyarakat.", s: 5},
+            {t: "c. Memberikan pengampunan bagi pelaku korupsi yang mengembalikan uang negara.", s: 0},
+            {t: "d. Mengurangi hukuman pidana agar pelaku korupsi lebih mudah mengakui perbuatannya.", s: 0},
+            {t: "e. Menyerahkan sepenuhnya proses penegakan hukum kepada lembaga internasional.", s: 0}
+        ],
+        p: "Kesenjangan antara hukum yang tertulis (law in books) dengan pelaksanaannya (law in action) biasanya dilatarbelakangi oleh berbagai hal. Sebagai contoh karena minimnya komitmen masyarakat pada moral terkait korupsi adalah hal yang buruk. Atau juga karena banyak kecurangan terjadi dalam pelaksanaan penegakannya. Sebagai contoh koruptor yang sudah jelas salah dan diputus oleh pengadilan, menerima perlakuan istimewa di tempat penahanan, terkadang juga menerima remisi atau pemotongan masa hukuman (seperti diskon dalam rangka hari raya keagamaan, hari kemerdekaan, dan lain sebagainya). Perlakuan khusus seperti inilah yang kemudian merubah mindset masyarakat bahwa korupsi bukan sesuatu hal yang memalukan dan menjalani hukuman sebagai koruptor juga tidak sulit."
+    },
+    {
+        q: "19. Bagaimana cara membentuk kesadaran bela negara bagi aparatur sipil negara yang baru bergabung dalam pemerintahan....",
+        opts: [
+            {t: "A. Mewajibkan ASN yang baru bergabung untuk mengikuti kegiatan sukarela di komunitas sebagai bagian dari pengabdian kepada masyarakat", s: 0},
+            {t: "B. Menyelenggarakan orientasi khusus tentang nilai-nilai bela Negara, termasuk modul tentang pancasila UUD 1945, dan etika pelayanan public", s: 5},
+            {t: "C. Mengadakan pelatihan wajib militer khusus untuk ASN yang baru bergabung agar mereka memahami aspek pertahanan dan keamanan Negara", s: 0},
+            {t: "D. Menyelenggarakan seminar dan diskusi tentang tantangan kekinian yang dihadapi Negara dan peran ASN dalam mengatasinya.", s: 0},
+            {t: "E. Memberikan sanksi kepada ASN yang tidak menunjukkan sikap bela Negara dalam pekerjaan mereka", s: 0}
+        ],
+        p: "Menyelenggarakan orientasi khusus yang mencakup modul tentang nilai-nilai bela negara seperti Pancasila, UUD 1945, dan etika pelayanan publik adalah cara yang paling efektif untuk membentuk kesadaran bela negara bagi ASN baru. Orientasi ini tidak hanya memberikan pengetahuan tentang negara, tetapi juga menekankan pentingnya penerapan nilai-nilai tersebut dalam praktik pelayanan publik. Hal ini akan membantu ASN memahami peran dan tanggung jawab mereka sebagai pelayan publik dalam konteks bela negara."
+    },
+    {
+        q: "20. Indonesia memiliki sistem hukum yang memadukan tiga elemen utama: hukum adat, hukum agama, dan hukum nasional. Namun, konflik sering terjadi ketika ketiganya tidak selaras dalam penerapannya, seperti pada kasus-kasus sengketa tanah adat. Langkah apa yang paling mencerminkan pendekatan demokratis untuk menyelesaikan konflik tersebut?",
+        opts: [
+            {t: "a. Menghapus hukum adat agar seluruh konflik tunduk pada hukum nasional.", s: 0},
+            {t: "b. Mengutamakan hukum agama sebagai solusi utama dalam penyelesaian konflik.", s: 0},
+            {t: "c. Melibatkan semua pihak terkait dalam dialog mediasi untuk mencapai kesepakatan bersama.", s: 5},
+            {t: "d. Menyerahkan sepenuhnya penyelesaian konflik kepada pemerintah pusat.", s: 0},
+            {t: "e. Mengabaikan konflik yang terjadi untuk menjaga kestabilan masyarakat.", s: 0}
+        ],
+        p: "(Dialog mediasi selalu menjadi jawaban atas permasalahan yang berkaitan dengan perbedaan pendapat. Negara sendiri membebaskan warga masyarakatnya untuk memilih hukum yang ingin dipakai dalam menyelesaikan masalahnya. Dalam hal ini, sengketa tanah adat bisa diselesaikan berdasarkan kesepakatan para pihak yang terlibat, baik para pihak menginginkan sengketa diselesaikan dengan hukum nasional, maupun dengan hukum adat. Yang paling penting adalah konflik perbedaan ini dapat teratasi dan sengketa dapat diselesaikan dengan hasil yang diterima oleh seluruh pihak)."
+    },
+{
+        q: "21. Paham integralistik merupakan salah satu bentuk nasionalisme yang mengutamakan....",
+        opts: [
+            {t: "A. Kestabilan politik dalam suatu Negara", s: 0},
+            {t: "B. Persatuan antara pemerintah dan rakyat", s: 5},
+            {t: "C. Kepentingan warga Negara", s: 0},
+            {t: "D. Mengutamakan kesejahteraan hidup bagi seluruh rakyat", s: 0},
+            {t: "E. Keutuhan NKRI", s: 0}
+        ],
+        p: "Paham integralistik merupakan paham yang mengutamakan persatuan dan kesatuan."
+    },
+    {
+        q: "22. Seorang pemilik perusahaan teknologi berkomitmen untuk menggunakan hanya bahan baku dan sumber daya yang berasal dari dalam negeri. Dia juga memprioritaskan perekrutan dan pengembangan tenaga kerja lokal serta meluncurkan program beasiswa untuk pelajar di bidang STEM. Ini mencerminkan ...",
+        opts: [
+            {t: "A. Nasionalisme dalam bidang ekonomi dan pendidikan: fokus pada pemanfaatan sumber daya lokal dan pengembangan tenaga kerja nasional", s: 5},
+            {t: "B. Kapitalisme berbasis lokal: strategi bisnis yang berfokus pada pemanfaatan sumber daya dalam negeri", s: 0},
+            {t: "C. Globalisasi terbalik: memilih sumber daya lokal daripada global", s: 0},
+            {t: "D. Patriotisme berbasis lokal: strategi bisnis yang berfokus pada pemanfaatan sumber daya dalam negeri", s: 0}
+        ],
+        p: "Pemilik perusahaan menunjukkan nasionalisme ekonomi dengan menggunakan bahan baku dan sumber daya lokal, serta nasionalisme pendidikan dengan investasi pada pengembangan tenaga kerja nasional dan program beasiswa."
+    },
+    {
+        q: "23. Seorang ilmuwan terkemuka memutuskan untuk kembali ke negaranya setelah bertahun-tahun meneliti di luar negeri. Dia ingin berkontribusi pada pengembangan ilmu pengetahuan dan teknologi di tanah airnya. Tindakannya ini adalah contoh ...",
+        opts: [
+            {t: "A. Pertahanan Negara", s: 0},
+            {t: "B. Nasionalisme", s: 0},
+            {t: "C. Patriotisme", s: 0},
+            {t: "D. Bela Negara", s: 0},
+            {t: "E. Cinta tanah air", s: 5}
+        ],
+        p: "Keputusan untuk kembali dan berkontribusi pada negara asal menunjukkan cinta yang mendalam terhadap tanah air."
+    },
+    {
+        q: "24. Minggu ini akan diselenggarakan seleksi promosi jabatan, Anda harus memastikan promosi didasarkan pada kinerja dan kompetensi, bukan pada faktor-faktor diskriminatif. Bagaimana penerapan kebijakan meritokrasi dapat mencerminkan Bhineka Tunggal Ika.....",
+        opts: [
+            {t: "A. Menilai promosi berdasarkan keunggulan kinerja dan kompetensi", s: 5},
+            {t: "B. Hanya mempertimbangkan pegawai dari kelompok tertentu untuk promosi", s: 0},
+            {t: "C. Memberikan promosi hanya kepada satu kelompok tertentu", s: 0},
+            {t: "D. Memisahkan pegawai berdasarkan latar belakang etnis atau agama", s: 0},
+            {t: "E. Mengabaikan prestasi dan hanya mempertimbangkan faktor social", s: 0}
+        ],
+        p: "Menilai promosi berdasarkan keunggulan kinerja dan kompetensi, merupakan Penerapan kebijakan meritokrasi yang mencerminkan Bhineka Tunggal Ika dengan memastikan promosi didasarkan pada kinerja dan kompetensi, bukan pada faktor-faktor diskriminatif."
+    },
+    {
+        q: "25. Suatu hari, terdapat perdebatan di masyarakat mengenai keberlanjutan NKRI sebagai negara kesatuan. Beberapa kelompok mempertanyakan konsep negara kesatuan dan mengusulkan pemisahan beberapa wilayah untuk menjadi negara merdeka. Bagaimana sikap yang tepat dalam menghadapi hal tersebut....",
+        opts: [
+            {t: "A. Menghadapi perbedaan pendapat dengan represi", s: 0},
+            {t: "B. Meningkatkan otonomi daerah secara drastis", s: 0},
+            {t: "C. Mengedepankan dialog dan partisipasi seluruh lapisan masyarakat", s: 5},
+            {t: "D. Menolak segala bentuk otonomi daerah", s: 0},
+            {t: "E. Menerapkan sistem federal yang lebih ketat", s: 0}
+        ],
+        p: "Mengedepankan dialog dan partisipasi seluruh lapisan masyarakat adalah pendekatan yang lebih baik untuk menjaga persatuan NKRI daripada tindakan represif."
+    },
+    {
+        q: "26. Masyarakat madani (civil society) adalah konsep yang mengacu pada masyarakat yang mandiri, memiliki kesadaran akan hak dan kewajiban, serta berperan aktif dalam kehidupan publik. Salah satu karakteristik masyarakat madani adalah adanya ruang publik yang bebas. Dalam konteks ini, apa peran utama ruang publik dalam mewujudkan masyarakat madani?",
+        opts: [
+            {t: "a. Menjadi tempat untuk mempromosikan kepentingan pemerintah tanpa oposisi.", s: 0},
+            {t: "b. Memberikan kesempatan bagi individu untuk menyampaikan pendapat dan memperjuangkan hak secara damai.", s: 5},
+            {t: "c. Membatasi diskusi yang dapat menimbulkan konflik di antara anggota masyarakat.", s: 0},
+            {t: "d. Menyediakan forum bagi pemimpin politik untuk mengatur kebijakan tanpa partisipasi masyarakat.", s: 0},
+            {t: "e. Mewajibkan seluruh warga negara untuk mengikuti agenda pemerintah.", s: 0}
+        ],
+        p: "Ruang publik yang bebas atau free public sphere adalah ruang publik yang bebas sebagai sarana untuk mengemukakan pendapat warga masyarakat. Di wilayah ruan publik ini, semua warga negara memiliki posisi dan hak yang sama untuk melakukan transaksi sosial dan politik tanpa rasa takut dan ternacam oleh kekuatan-kekuatan di luar civil society. Mudahnya, ruang publik yang bebas ini adalah sarana bagi seluruh masyarakat tanpa memandang latar belakangnya untuk menyampaikan pendapatnya di muka umum. Setiap orang memiliki kesempatan dan posisi yang sama dalam hal ini. Tidak ada orang yang memiliki pendapat lebih penting dibanding yang lain hanya karena status sosial atau politiknya. Di ruang publik yang bebas itu juga setiap masyarakat tidak boleh dibuat merasa takut atau diancam oleh entitas lain. karena memang ruang publik yang bebas fungsinya adalah memberikan kesempatan bagi masyarakat untuk menyampaikan pendapat dan memperjuangkan hak secara damai."
+    },
+    {
+        q: "27. Pancasila sebagai sumber nilai dilaksanakan dalam kehidupan bermasyarakat, berbangsa dan bernegara, dengan demikian sebagai sumber nilai Pancasila memiliki makna ....",
+        opts: [
+            {t: "a. etika dalam kehidupan remaja bangsa Indonesia sebagai generasi penerus bangsa", s: 0},
+            {t: "b. etika pergaulan bangsa Indonesia dengan bangsa-bangsa lain didunia yang sederajat", s: 0},
+            {t: "c. dasar moral tentang estetika berkaitan dengan sikap dan tingkah laku antar golongan.", s: 0},
+            {t: "d. dasar moral tentang baik buruk berkaitan dengan sikap dan tingkah laku bangsa Indonesia", s: 5},
+            {t: "e. etis moral yang menjadi pedoman pejabat negara dalam menjalankan pemerintahan.", s: 0}
+        ],
+        p: "Pancasila sebagai sumber nilai dalam kehidupan masyarakat Indonesia berarti Pancasila dijadikan sebagai dasar berperilaku untuk membedakan mana perilaku yang baik dan mana perilaku yang buruk. Hal ini sama dengan Pancasila sebagai pandangan hidup yang dijadikan petunjuk dan pedoman kegiatan masyarakat Indonesia untuk mencapai kehidupan yang diinginkan. Pancasila sebagai sumber nilai juga berarti nilai-nilai yang ada dalam Pancasila dijadikan sebagai cerminan dan pedoman dan berperilaku. Sebagai contoh, berkaitan dengan sila pertama, maka nilai yang dapat diambil sebagai pedoman dalam berperilaku sehari-hari oleh masyarakat adalah tekun melaksanakan segala perintah agama dan tuhannya masing-masing sesuai dengan ajaran yang telah berlaku."
+    },
+    {
+        q: "28. Hubungan fungsional antara pemerintah pusat dengan pemerintah daerah adalah menjalankan otonomi seluas-luasnya, artinya keleluasaan daerah untuk menyelenggarakan pemerintahan yang mencakup kewenangan semua bidang pemerintahan. Pelimpahan wewenang pemerintahan oleh Pemerintah kepada Gubernur sebagai wakil pemerintah dan/atau kepada instansi vertikal di wilayah tertentu, disebut ....",
+        opts: [
+            {t: "A. Asas Desentralisasi", s: 5},
+            {t: "B. Asas Sentralisasi", s: 0},
+            {t: "C. Asas Otonomi Daerah", s: 0},
+            {t: "D. Asas Dekonsentrasi", s: 0},
+            {t: "E. Asas Tugas Pembantuan", s: 0}
+        ],
+        p: "Asas Desentralisasi: Asas desentralisasi adalah penyerahan urusan pemerintahan oleh pemerintah pusat kepada daerah otonom berdasarkan asas otonomi (Pasal 1 angka 8 UU 23/2014 jo. UU 1/2022). Asas Sentralisasi: Asas sentralisasi adalah prinsip di mana wewenang dan kekuasaan dalam pemerintahan dipusatkan pada pemerintah pusat. Asas sentralisasi yang diterapkan di Indonesia mengakibatkan ketergantungan yang cukup tinggi terhadap pemerintah daerah kepada pemerintah pusat. Asas Otonomi Daerah: Otonomi daerah adalah penyerahan wewenang dari pemerintah pusat kepada pemerintah daerah untuk mengatur dan mengurus urusan-urusan tertentu. Asas Dekonsentrasi: Asas dekonsentrasi adalah pelimpahan sebagian urusan pemerintahan yang menjadi kewenangan pemerintah pusat kepada gubernur sebagai wakil pemerintah pusat, kepada instansi vertikal di wilayah tertentu, dan/atau kepada gubernur dan bupati/wali kota sebagai penanggung jawab urusan pemerintahan umum (Pasal 1 angka 9 UU 23/2014 jo. UU 1/2022)."
+    },
+    {
+        q: "29. Berdasarkan UUD NRI Tahun 1945 setiap Lembaga-Lembaga Negara mempunyai tugas, dan kewenangan masing-masing. Lembaga Negara yang antara lain mempunyai kekuasaan dan kewenangan untuk menguji secara material hanya terhadap peraturan perundang-undangan di bawah Undang-undang, adalah ....",
+        opts: [
+            {t: "A. Majelis Permusyawaratan Rakyat", s: 0},
+            {t: "B. Mahkamah Konstitusi", s: 0},
+            {t: "C. Kejaksaan Agung", s: 0},
+            {t: "D. Mahkamah Agung", s: 5},
+            {t: "E. Dewan Perwakilan Rakyat", s: 0}
+        ],
+        p: "Pengujian materi peraturan perundang-undangan di bawah undang-undang adalah tugas dari Mahkamah Agung, seperti yang tercantum dalam Pasal 24A ayat (1) UUD NRI 1945: “Mahkamah Agung berwenang mengadili pada tingkat kasasi, menguji peraturan perundangundangan di bawah undangundang terhadap undangundang, dan mempunyai wewenang lainnya yang diberikan oleh undangundang.” Sementara kewenangan pengujian materi undang-undang terhadap UUD NRI 1945 merupakan kewenangan Mahkamah Konstitusi."
+    },
+    {
+        q: "30. Perlindungan hukum sebagai upaya pemerintah untuk menjamin adanya kepastian hukum dan memberikan perlindungan kepada warga negaraa agar hak-haknya sebagai warga Negara tidak dilanggar dan bagi yang melanggarnya akan dapat sanksi sesuai peraturan yang berlaku. Perhatikan Pasal-pasal UUD NRI 1945 berikut ini: 1. Pasal 27 ayat (1) UUD NRI 1945 2. Pasal 28 D ayat (1) UUD NRI 1945 3. Pasal 28 ayat (5) UUD NRI 1945 4. Pasal 24 ayat (1) UUD NRI 1945 5. Pasal 30 ayat (4) UUD NRI 1945 6. Pasal 20 ayat (2) UUD NRI 1945 Yang termasuk perlindungan hukum bagi warga Negara adalah…",
+        opts: [
+            {t: "A. 1,2,4, dan 5", s: 5},
+            {t: "B. 1,2,3, dan 6", s: 0},
+            {t: "C. 1,3,4, dan 6", s: 0},
+            {t: "D. 1,2,4, dan 6", s: 0},
+            {t: "E. 2,4,5 dan 6", s: 0}
+        ],
+        p: "1. Pasal 27 ayat (1) UUD NRI 1945: benar (Segala warga negara bersamaan kedudukannya di dalam hukum dan pemerintahan dan wajib menjunjung hukum dan pemerintahan itu dengan tidak ada kecualinya.) 2. Pasal 28 D ayat (1) UUD NRI 1945: benar (Setiap orang berhak atas pengakuan, jaminan, perlindungan, dan kepastian hukum yang adil serta perlakuan yang sama dihadapan hukum.) 3. Pasal 28 ayat (5) UUD NRI 1945: tidak ada Pasal 28 ayat (5) UUD NRI 1945 4. Pasal 24 ayat (1) UUD NRI 1945: benar (Kekuasaan kehakiman merupakan kekuasaan yang merdeka untuk menyelenggarakan peradilan guna menegakkan hukum dan keadilan.) 5. Pasal 30 ayat (4) UUD NRI 1945: benar (Kepolisian Negara Republik Indonesia sebagai alat negara yang menjaga kemanan dan ketertiban masyarakat bertugas melindungi, mengayomi, melayani masyarakat, serta menegakkan hukum.) 6. Pasal 20 ayat (2) UUD NRI 1945: salah (Setiap rancangan undangundang dibahas oleh Dewan Perwakilan Rakyat dan Presiden untuk mendapat persetujuan bersama.)"
+    },
+{
+        q: "31. Sebagai warga negara Indonesia, kita harus memahami nilai-nilai dalam sistem hukum dan peradilan di Indonesia, berikut ini adalah contoh penegakkan dan perlindungan hukum dilingkungan masyarakat adalah... 1) Di wilayah perbatasan RI dan Malaysia adanya perlindungan warga negara di sana agar tetap aman dan tidak menimbulkan konflik di perbatasan 2) Melindungi para TKI yang berada di luar negeri yang tersangkut masalah dan dirundingkan untuk pembelaan 3) KPK menangkap para koruptor dan menegakkan hukum sesuai undang-undang 4) Satuan polisi lalu lintas melakukan operasi patuh jaya disepanjang jalan protokol dan meminta uang tebusan 5) Satgas organisasi kemasyarakatan melakukan pengawasan pemilihan umum. Dari data di atas yang benar adalah…",
+        opts: [
+            {t: "A. 1,2 dan 3", s: 5},
+            {t: "B. B. 1,3 dan 4", s: 0},
+            {t: "C. C. 2,3 dan 4", s: 0},
+            {t: "D. D. 2,3 dan 5", s: 0},
+            {t: "E. E. 3,4 dan 5", s: 0}
+        ],
+        p: "Penjelasan: Dari lima pernyataan di atas, dua dari lima tidak menunjukkan contoh penegakan dan perlindungan hukum di lingkungan masyarakat, lebih kepada pengawasan hukum di lingkungan masyarakat, yaitu nomor 4 (Satuan polisi lalu lintas melakukan operasi patuh jaya disepanjang jalan protokol dan meminta uang tebusan) dan 5 (Satgas organisasi kemasyarakatan melakukan pengawasan pemilihan umum)."
+    },
+    {
+        q: "32. Integrasi nasional sebagai proses penyatuan suatu bangsa yang mencakup semua aspek kehidupan baik sosial, politik, ekonomi dan budaya. Berikut ini faktor pembentuk integrasi nasional sebagai berikut: 1) Adanya konsesnsus nasional dalam perwujudan proklamasi kemerdekaan, Pancasila dan UUD NRI 1945 2) Adanya rasa senasib dan sepenanggungan yang diakibatkan faktor pengalaman Sejarah 3) Adanya keinginan untuk bersatu dikalangan bangsa Indonesia sebagaimana sumpah pemuda 28 Oktober 1928 4) Masih besarnya ketidakmerataan pembangunan dan hasil-hasilnya sehingga menimbulkan rasa tidak puas bangsa Indonesia 5) Adanya kepribadian dan pandangan hidup bangsa Indonesia yaitu Pancasila. Faktor pembentuk integrasi nasional yang tepat adalah…",
+        opts: [
+            {t: "A. 1,2 dan 3", s: 5},
+            {t: "B. B. 1,3 dan 4", s: 0},
+            {t: "C. C. 1,4 dan 5", s: 0},
+            {t: "D. D. 1,2 dan 4", s: 0},
+            {t: "E. E. 3,4 dan 5", s: 0}
+        ],
+        p: "Jawaban A: 1) Adanya konsesnsus nasional dalam perwujudan proklamasi kemerdekaan, Pancasila dan UUD NRI 1945 (benar, consensus nasional dapat menjadi factor persatuan bangsa Indonesia) 2) Adanya rasa senasib dan sepenanggungan yang diakibatkan faktor pengalaman Sejarah (benar, perasaan senasib dan sepenanggungan dapat membuat bangsa Indonesia merasa saling mengerti satu sama lain dan meningkatkan persatuan bangsa) 3) Adanya keinginan untuk bersatu dikalangan bangsa Indonesia sebagaimana sumpah pemuda 28 Oktober 1928 (benar, Sumpah Pemuda merupakan satu peristiwa yang menjadi cikal bakal persatuan bangsa karena isi dalam sumpahnya berisi intergrasi menjadi satu bangsa, tanah air, dan Bahasa) 4) Masih besarnya ketidakmerataan pembangunan dan hasil-hasilnya sehingga menimbulkan rasa tidak puas bangsa Indonesia (salah, ketidakmerataan Pembangunan malahan justru dapat merusak integritas atau persatuan bangsa karena aka nada kecemburuan sosial) 5) Adanya kepribadian dan pandangan hidup bangsa Indonesia yaitu Pancasila. (benar, Pancasila mengandung kepribadian dan pandangan hidup bangsa yang dapat menjadi sarana integritas bangsa)"
+    },
+    {
+        q: "33. Untuk menghindari sistem pemerintahan yang absolut atau otoriter dalam praktik ketatanegaraan, perlu adanya pemisahan atau pembagian kekuasaan yang ditujukan sebagai upaya untuk…",
+        opts: [
+            {t: "a. Terjalinya kerjasama antara lembaga pemerintahan seluas luasnya", s: 0},
+            {t: "b. Menghasilkan kebijakan yang menguntungkan lembaga lembaga Negara", s: 0},
+            {t: "c. Menghemat anggaran karena masing-masing lembaga Negara menjadi satu kordinasi", s: 0},
+            {t: "d. Mewujudkan konsep kekuasaan Negara eksekutif, legislative dan fedartif", s: 0},
+            {t: "e. Terjadinya kontrol dan keseimbangan antara lembaga pemegang kekuasaan", s: 5}
+        ],
+        p: "Penjelasan: A. Terjalinya kerjasama antara lembaga pemerintahan seluas luasnya (salah, karena Kerjasama antara lembaga pemerintah seluas-luasnya justru akan menghasilkan tata Kelola pemerintahan yang absolut dan otoriter. Kewenangan lembaga pemerintah harus dibatasi dan diawasi). B. Menghasilkan kebijakan yang menguntungkan lembaga lembaga Negara (salah, menguntungkan lembaga negara justru akan menghasilkan pemerintahan yang t idak sehat dan tidak melihat pada realitas masyarakat yang ada. Juga kebijakan seharusnya menguntungkan masyarakat secara luas bukan hanya beberapa golongan kelompok saja). C. Menghemat anggaran karena masing-masing lembaga Negara menjadi satu kordinasi (salah, jika lembaga negara menjadi satu koordinasi bukan tidak mungkin akan terjadi pemerintahan yang otoriter karena semuanya terpusat pada satu pemimpin, serta antar lembaga akan sulit saling mengawasi satu sama lain). D. Mewujudkan konsep kekuasaan Negara eksekutif, legislative dan fedartif (salah, negara Indonesia berbentu kesatuan bukan federative). E. Terjadinya kontrol dan keseimbangan antara lembaga pemegang kekuasaan (benar, dengan adanya hubungan control dan keseimbangan antarlembaga pemegang kekuasaan maka akan meminimalisir penyimpangan lembaga negara. Sebagai contoh dalam penegakan hukum, antara Kepolisian, Kejaksaan, dan Pengadilan maupun badan Kehakiman harus memiliki hubungan control saling mengawasi. Masing-masing memiliki tugasnya dan saling berhubungan satu dengan lainnya untuk menciptakan hukum yang adil)."
+    },
+    {
+        q: "34. Unsur negara yang merupakan satu kesatuan wilayah daratan, perairan pedalaman, perairan kepulauan dan laut teritorial beserta dasar laut dan tanah di bawahnya serta ruang udara di atasnya termasuk seluruh sumber daya alam di dalamnya adalah...",
+        opts: [
+            {t: "A. wilayah kedaulatan", s: 0},
+            {t: "B. wilayah negara", s: 0},
+            {t: "C. wilayah ekstrateritorial", s: 0},
+            {t: "D. wilayah teritorial", s: 5},
+            {t: "E. wilayah bangsa", s: 0}
+        ],
+        p: "Penjelasan: Wilayah teritorial adalah wilayah yang berada di bawah kekuasaan hukum dan kedaulatan negara. Ini mencakup: - - - Wilayah darat: Kawasan daratan yang termasuk dalam wilayah negara. Wilayah perairan: Perairan internal (seperti sungai, danau, dan perairan yang terletak di dalam batas garis dasar), laut teritorial (sepanjang 12 mil laut dari garis dasar), dan zona tambahan. Wilayah udara: Ruang udara di atas wilayah darat dan perairan, serta wilayah udara di atas kapal dan pesawat terbang yang membawa bendera negara tersebut."
+    },
+    {
+        q: "35. Indonesia merupakan negara yang masyarakatnya heterogen, sehingga diperlukan upaya upaya untuk menciptakan persatuan dan kesatuan bangsa. Perilaku yang menunjukkan mencintai persatuan dan kesatuan harus nampak dalam kehidupan sehari-hari seperti semboyan “Bersatu kita teguh, bercerai kita runtuh”. Perhatikan macam-macam perilaku dalam semangat persatuan dan kesatuan bangsa di bawah ini: 1. Menanamkan semangat etnosentrisme agar mau membangun daerahnya guna kesejahteraan rakyat di daerah seluruh Indonesia. 2. Meningkatkan semangat kekeluargaan, gotong royong dan musyawarah 3. Meningkatkan kualitas hidup bangsa Indonesia di berbagai aspek kehidupan 4. Meningkatkan pembangunan dan keadilan bagi seluruh rakyat Indonesia 5. Melaksanakan otonomi daerah guna meningkatkan kesejahteraan masyarakat di daerah 6. Menanamkan semangat provinsilisme agar mau membangun daerahnya guna kesejahteraan rakyat di daerah seluruh Indonesia Berdasarkan penyataan di atas yang tepat adalah...",
+        opts: [
+            {t: "A. 1,2,3 dan 4", s: 0},
+            {t: "B. 1,2,3 dan 5", s: 0},
+            {t: "C. 2,3,4 dan 5", s: 5},
+            {t: "D. 2,3,4 dan 6", s: 0},
+            {t: "E. 3,4,5 dan 6", s: 0}
+        ],
+        p: "Jawaban C: 1. Menanamkan semangat etnosentrisme agar mau membangun daerahnya guna kesejahteraan rakyat di daerah seluruh Indonesia. (salah, etnosentrisme sikap yang menganggap budaya sendiri sebagai standar utama untuk menilai budaya lain, dan cenderung meremehkan atau menganggap rendah budaya lain. Etnosentrisme ini akan membuat semangat kedaerahan meningkat dan dapat mengganggu persatuan dan kesatuan bangsa). 2. Meningkatkan semangat kekeluargaan, gotong royong dan musyawarah (benar). 3. Meningkatkan kualitas hidup bangsa Indonesia di berbagai aspek kehidupan (benar). 4. Meningkatkan pembangunan dan keadilan bagi seluruh rakyat Indonesia (benar). 5. Melaksanakan otonomi daerah guna meningkatkan kesejahteraan masyarakat di daerah (benar). 6. Menanamkan semangat provinsilisme agar mau membangun daerahnya guna kesejahteraan rakyat di daerah seluruh Indonesia (salah, semangat provinsilisme malah justru akan meningkatkan semangat kedaerahan yang akan mengganggu stabilitas keutuhan negara)."
+    },
+    {
+        q: "36. Tugas dan kewenangan lembaga-lembaga negara sudah digariskan dalam UUD NRI Tahun 1945 dan peraturan perundang-undangan lainnya. Akan tetapi, tugas dan kewenangan lembaga lembaga tersebut tidak akan optimal apabila tidak mendapatkan dukungan dari rakyat. Oleh karena itu peran serta rakyat dalam sistem politik Indonesia sangat penting. Salah satu contoh bentuk peran tersebut adalah ….",
+        opts: [
+            {t: "A. berpartisipasi aktif dalam setiap proses penyusunan kebijakan publik oleh pemerintah.", s: 5},
+            {t: "B. memelihara ketertiban dan keamanan lingkungan tempat tinggalnya masing-masing.", s: 0},
+            {t: "C. menciptakan produk-produk yang kreatif dan inovatif sesuai dengan keahliannya.", s: 0},
+            {t: "D. mengkritisi setiap kebijakan yang diambil pemerintah baik di tingkat pusat maupun daerah.", s: 0},
+            {t: "E. ikut serta dalam usaha pembelaan negara sesuai dengan tugas dan perannya masing masing", s: 0}
+        ],
+        p: "Penjelasan: A. berpartisipasi aktif dalam setiap proses penyusunan kebijakan publik oleh pemerintah (benar). B. memelihara ketertiban dan keamanan lingkungan tempat tinggalnya masing-masing (salah, memelihara ketertiban dan keamanan lingkungan tempat tinggal merupakan peran rakyat dalam keamanan dan ketertiban). C. menciptakan produk-produk yang kreatif dan inovatif sesuai dengan keahliannya. (salah karena menciptakan produk-produk yang kreatif dan inovatif merupakan peran rakyat dalam peningkatan ekonomi). D. mengkritisi setiap kebijakan yang diambil pemerintah baik di tingkat pusat maupun daerah. (tidak tepat, karena sebagai warga negara yang baik, baiknya kritik pada kebijakan pemerintah hanya pada kebijakan yang bermasalah dan merugikan saja. Tidak semua kebijakan perlu dikritisi). E. ikut serta dalam usaha pembelaan negara sesuai dengan tugas dan perannya masing masing (salah, ikut dalam usaha pembelaan negara merupakan peran rakyat dalam pertahanan dan keamanan)."
+    },
+    {
+        q: "37. Pembukaan Undang-Undang Dasar NRI Tahun 1945 dijabarkan dalam pasal pasalnya.Penjabaran kalimat “… Atas berkat rahmat Allah Yang Maha Kuasa …” pada Pembukaan tergambar dalam pasal …. ",
+        opts: [
+            {t: "A. 29 ayat (1)", s: 5},
+            {t: "B. 27 ayat (1)", s: 0},
+            {t: "C. 30 ayat (1)", s: 0},
+            {t: "D. 30 ayat (2)", s: 0},
+            {t: "E. 31 ayat (2)", s: 0}
+        ],
+        p: "Penjelasan: Pasal 29 ayat (1): benar Negara berdasar atas Ketuhanan Yang Maha Esa."
+    },
+    {
+        q: "38. Dalam sidang tahunan MPR yang membahas amandemen UUD 1945 disepakati bahwa Pembukaan UUD 1945 yang menyatakan bentuk negara Indonesia tidak dapat diubah.Hal ini menegaskan kedudukan Pembukaan UUD NRI 1945 sebagai ….",
+        opts: [
+            {t: "a. pernyataan terperinci kemerdekaan Indonesia", s: 0},
+            {t: "b. pokok kaidah negara yang kuat dan tetap (fundamental)", s: 5},
+            {t: "c. pokok-pokok pikiran yang inti sarinya adalah Pancasila", s: 0},
+            {t: "d. sumber tertib hukum yang bersifat hirarkis", s: 0},
+            {t: "e. pokok-pokok pikiran yang akan dijabarkan dalam pasal-pasal", s: 0}
+        ],
+        p: "Penjelasan: Pembukaan UUD NRI 1945 merupakan pokok kaidah negara yaitu pernyataan kemerdekaan negara Indonesia, tujuan yang harus dicapai setelah Merdeka, serta dasar negara berupa Pancasila)"
+    },
+    {
+        q: "39. Di era globalisasi sekarang ini kita tidak dapat lepas dari pengaruh budaya bangsa lain. Sebagai warga negara yang baik dan mengamalkan nilai-nilai Pancasila sebagai ideologi terbuka, maka perwujudan sikap nilai praksis dalam menerima budaya asing adalah …",
+        opts: [
+            {t: "a. Meniru budaya asing", s: 0},
+            {t: "b. Menutup diri dari budaya asing", s: 0},
+            {t: "c. Menolak dengan tegas budaya asing", s: 0},
+            {t: "d. Menolak dengan tegas budaya asing", s: 0},
+            {t: "e. Memilih sesuai dengan kepribadian bangsa", s: 5}
+        ],
+        p: "Penjelasan: Nilai Praksis adalah penjabaran dari nilai dasar dan nilai instrumental beripa Tindakan nyata, sikap, dan perilaku yang sesuai dengan nilai dasar dan nilai instrumentalnya. Jadi, nilai praksis dapat diartikan sebagai Tindakan, sikap, dan perilaku dalam kehidupan sehari-hari. Dalam pertanyaan ini ditanyakan perwujuda nilai praksis dalam menerima budaya asing."
+    },
+    {
+        q: "40. Perlindungan dan penegakan hukum merupakan upaya yang dilakukan dalam rangka pengamanan, pengawasan dan pemenuhan kesejahteraan hidup sesuai dengan hak-hak asasi manusia. Perlindungan dan penegakan hukum tersebut sangat penting agar ....",
+        opts: [
+            {t: "a. kepastian dan ketertiban hukum dalam kehidupan di Masyarakat", s: 5},
+            {t: "b. menjadikan hukum sebagai alat kekuasaan untuk para penguasa negara", s: 0},
+            {t: "c. meningkatkan peran dan partisipasi masyarakat dalam penegakan hukum", s: 0},
+            {t: "d. terciptanya persamaan dimata hukum antarwarga masyarakat yang homogen", s: 0},
+            {t: "e. terwujudnya kerjasama yang baik antara masyarakat dengan aparat penegak hukum", s: 0}
+        ],
+        p: "Penjelasan: perlindungan dan penegakan hukum sangat penting guna kepastian dan ketertiban hukum dalam masyarakat. Seperti tujuan utama dari hukum itu sendiri diciptakan yaitu untuk melindungi masyarakat)"
+    },
+{
+        q: "41. Komitmen terhadap persatuan dan kesatuan bangsa Indonesia merupakan proses dinamis yang tumbuh dari unsur-unsur sosial budaya masyarakat Indonesia yang beragam yang mencerminkan kebhinnekaan bangsa Indonesia. Contoh perilaku yang mencerminkan komitmen tersebut adalah ....",
+        opts: [
+            {t: "a. bersikap mengutamakan kebersihan lingkungan di sekitar lingkungan tempat tinggal", s: 0},
+            {t: "b. bekerjasama dalam segala bidang kehidupan dengan sesama suku, agama, dan daerah", s: 0},
+            {t: "c. membantu korban bencana alam ketika bencana tersebut terjadi di wilayah asalnya", s: 0},
+            {t: "d. bergaul secara santun dan akrab dengan mengesampingkan perbedaan suku bangsa", s: 5},
+            {t: "e. meningkatkan solidaritas dalam kegiatan yang berorientasi semangat kedaerahan", s: 0}
+        ],
+        p: "jawaban D: sikap ini merupakan sikap menghargai semua suku"
+    },
+    {
+        q: "42. Negara Kesatuan Republik Indonesia memiliki letak yang sangat strategis. Oleh sebab itu berbagai ancaman mengganggu kedaulatan bangsa dan negara. Ancaman tersebut diantaranya adalah ancaman dalam bidang ideologi. Berikut ini yang bukan merupakan strategi untuk mengatasi ancaman di bidang ideologi adalah ….",
+        opts: [
+            {t: "a. ideologi harus dijadikan tombak bangsa dalam menghadapi unsur yang masuk dari luar", s: 0},
+            {t: "b. ideologi harus diaktualisasikan kepada seluruh bidang kenegaraan", s: 0},
+            {t: "c. ideologi Indonesia haruslah mengarah pada arah yang dinamis dan actual", s: 0},
+            {t: "d. . ideologi sebagai pemersatu sekaligus perekat bangsa harus ditanamkan dalam pendidikan seluruh warga negara Indonesia", s: 0},
+            {t: "e. ideologi harus duterapkan dalam pemerintahan secara absolut", s: 5}
+        ],
+        p: "jawabn : E ideologi harus dijadikan tombak bangsa dalam menghadapi unsur yang masuk dari luar (benar, ideologi harus dijadikan ujung tombak dalam menghadapi unsur yang masuk dari luar, misalnya dipakai sebagai control dan saringan budaya-budaya luar yang masuk ke Indonesia). B. ideologi harus diaktualisasikan kepada seluruh bidang kenegaraan (benar, ideologi harus diaktualisasikan ke seluruh bidang kehidupan bermasyarakat dan bernegara). C. ideologi Indonesia haruslah mengarah pada arah yang dinamis dan actual (benar ideologi haruskan dinamis dan actual, sehingga terus relevan dan dibutuhkan dalam kehidupan bermasyarakat dan bernegara). D. ideologi sebagai pemersatu sekaligus perekat bangsa harus ditanamkan dalam pendidikan seluruh warga negara Indonesia (benar, ideologi hendaknya dipakai sebagai pemersatu dan perekat bangsa dalam hal ini untuk mempertahankan inetgritas bangsa). E. ideologi harus duterapkan dalam pemerintahan secara absolut (tidak tepat karena ideologi tidak boleh diterapkan dalam pemerintahan secara absolut. Pemerintahan absolut hanya akan menciderai ideologi itu sendiri dan demokrasi)."
+    },
+    {
+        q: "43. Salah satu bentuk pengamalan yang terkandung dari pokok pikiran Pembukaan UUD Negara RI Tahun 1945 alinea ke-2 adalah ....",
+        opts: [
+            {t: "A. tidak melakukan diskriminasi dengan bersikap merendahkan harkat orang lain", s: 0},
+            {t: "B. mendukung terwujudnya sistem pemerintahan negara berdasarkan kedaulatan rakyat", s: 0},
+            {t: "C. keteguhan bangsa Indonesia dalam membela kemerdekaan melawan penjajah dalam segala bentuk", s: 0},
+            {t: "D. belajar dengan tekun sebagai dukungan untuk terwujudnya tujuan negara, mencerdaskan kehidupan bangsa", s: 0},
+            {t: "E. memahami bahwa kemerdekaan bukanlah akhir perjuangan, tetapi harus di isi dengan mewujudkan negara Indonesia yang merdeka, bersatu, berdaulat, adil, dan Makmur", s: 5}
+        ],
+        p: "Jawaban E Penjelasan: Sebagai informasi berikut isi dari Pembukaan UUD NRI 1945 alinea ke dua: Dan perjuangan pergerakan kemerdekaan Indonesia telah sampailah kepada saat yang berbahagia dengan selamat sentausa mengantarkan rakyat Indonesia ke depan pintu gerbang kemerdekaan Negara Indonesia, yang merdeka, bersatu, berdaulat, adil dan makmur. Maksud dari Alinea kedua ini adalah perjuangan kemerdekaan Indonesia bukan tujuan yang akan selesai begitu saja. Kemerdekaan menurut Alinea kedua merupakan awal dari perjuangan bangsa Indonesia untuk menjadi sebuah negara yang Merdeka, Bersatu, berdaulat, adil, dan Makmur. Sebagai Gambaran berikut pokok pikiran masing-masing Alinea berkaitan dengan Pancasila: Alinea 1 - sila 3 Alinea 2 - sila 5 Alinea 3 - sila 4 Alinea 4 - sila 1 dan 2"
+    },
+    {
+        q: "44. Pembukaan UUD Negara RI Tahun 1945 sebagai tertib hukum tertinggi di dalamnya memuat tujuan nasional yang akan diwujudkan oleh setiap pemegang kekuasaan. Tujuan nasional Indonesia yang terkait dengan upaya penegakkan hukum tanpa pandang bulu bagi siapa saja yang bersalah adalah ….",
+        opts: [
+            {t: "a. melindungi segenap bangsa indonesia.", s: 5},
+            {t: "b. memajukan kesejahteraan umum", s: 0},
+            {t: "c. mencerdaskan kehidupan bangsa.", s: 0},
+            {t: "d. menciptakan ketertiban umum.", s: 0},
+            {t: "E ikut melaksanakan ketertiban dunia.", s: 0}
+        ],
+        p: "Jawaban : A (Tujuan nasional Indonesia yang terkait dengan Upaya penegakan hukum tanpa pandang bulu adalah melindungi segenap bangsa Indonesia)."
+    },
+    {
+        q: "45. Presiden hanya berfungsi sebagai kepala Negara dan tidak dapat diganggu gugat sedangkan kepala Pemerintahaan berada ditangan perdana menteri merupakan ciri dari bentuk pemerintahan ....",
+        opts: [
+            {t: "A. monarki konstitusi", s: 0},
+            {t: "B. monarki parlementer", s: 0},
+            {t: "C. republik konstitusional", s: 0},
+            {t: "D. republik absolud", s: 0},
+            {t: "E. republic parlementer", s: 5}
+        ],
+        p: "Jawaban : E Penjelasan: Sebuah negara yang memiliki presiden dan perdana meneteri merupakan negara dengan bentuk pemerintahan republic dan system pemerintahan parlementer, sementara bentuk negaranya bisa kesatuan dan bisa juga federal. Dalam negara yang memiliki presiden dan perdana Menteri, masing-masing memegang kekuasaan dan kewenangannya masing-masing. Presiden sebagai Kepala Negara dan Perdana Menteri sebagai Kepala Pemerintahan. Contoh negara dengan system ini adalah Singapura. Negara ini berbentuk Kesatuan Parlementer Partai Dominan Republik Konstitusional, dengan presidennya Tharman Shanmugaratnam dan Perdana Menterinya Lawrence Wong. Presiden di pilih secara langsung oleh rakyat dan Perdana Menteri dipilih oleh parlemen hasil pemilu."
+    },
+    {
+        q: "46. Contoh penerapan sila kemanusiaan yang adil dan beradab kehidupan antara lain mengakui dan memperlakukan manusia sesuai dengan hakikat dan martabatnya sebagai makhluk Tuhan, Mengembangkan sikap saling mencintai sesama manusia. Bukti bahwa Pancasila merupakan ideologi terbuka terkait dengan penerapan nilai tersebut adalah ….",
+        opts: [
+            {t: "A. Nilai-nilai yang ada di masyarakat selalu mendapat fungsi dalam ideologi Pancasila", s: 0},
+            {t: "B. Isi dari nilai-nilai Pancasila merupakan bagian dari hasil interaksi dengan ideologi lain", s: 0},
+            {t: "C. Nilai-nilai Pancasila membuka dan dengan perkembangan nilai-nilai sosial masyarakat", s: 5},
+            {t: "D. Nilai-nilai yang berkembang di masyarkat sebagai tujuan merubah nilai-nilai dalam Pancasila", s: 0},
+            {t: "E. Nilai-nilainya merupakan tuntutan konkret,operasional dan mutlak yang tidak dapat di arsipkan", s: 0}
+        ],
+        p: "Jawaban C Pembahasan : Sebagai ideologi terbuka, Menurut Dr. Alfian Pancasila telah memenuhi persyaratan kualitas tiga dimensi. Tiga dimensi tersebut, secara ringkas didefinisikan sebagai berikut: ● Dimensi realita, yaitu bahwa nilai-nilai dasar yang terkandung dalam ideologi tersebut bersumber pada nilai-nilai riil dalam masyarakat. ● Dimensi idealisme, yaitu bahwa ideologi tersebut harus memberikan harapan, cita-cita tentang masa depan yang lebih baik. ● Dimensi fleksibilitas, yaitu bahwa ideologi mengandung atau memiliki keluwesan yang memungkinkan adanya berbagai pengembangan pemikiran baru tanpa khawatir meninggalkan jati diri yang terkandung dalam nilai-nilai dasarnya. Sebagai ideologi terbuka, dimensi fleksibilitas pancasila mengandung tiga hal yaitu nilai dasar, nilai instrumental, dan nilai praksis. Adapun definisi ringkas nilai-nilai tersebut adalah sebagai sebagai berikut: Nilai Dasar Nilai dasar adalah nilai-nilai dasar yang mempunyai sifat tetap (tidak berubah), nilai-nilai ini terdapat dalam Pembukaan UUD 194. Nilai-nilai dasar Pancasila (Ketuhanan, Kemanusiaan, Persatuan, Kerakyatan dan Keadilan Sosial) contoh pancasila sila Ketuhanan Yang Maha Esa. Nilai Instrumental Nilai instrumental adalah penjabaran dari nilai dasar yang dijabarkan dalam bentuk UUD 1945 dan perundang-undangan. Contoh pasal UUD 1945, TAP MPR, UU/Perpu dan peraturan perundang2an lainnya Nilai Praksis Nilai Praksis adalah penjabaran dari nilai dasar dan nilai instrumental berupa tindakan nyata, sikap dan perilaku yang sesuai dengan nilai dasar dan nilai instrumental dalam kehidupan sehari-hari.contoh menghargai teman yang berbeda agama dalam kehidupan bermasyarakat."
+    },
+    {
+        q: "47. Salah satu dampak negative dari globalisasi adalah memudarnya rasa nasionalisme, lunturnya nilai-nilai budaya, memudarnya rasa cinta terhadap produk dalam negeri, informasi yang diperoleh tidak bisa di saring dengan baik dan benar, munculnya benturan budaya. Tantangan Pancasila dalam menghadapi dampak globalisasi tersebut adalah ….",
+        opts: [
+            {t: "A. Merubah nilai-nilai dasarnya agar menyesuaikan diri dengan arus perkembangan globalisasi", s: 0},
+            {t: "B. Mentrasformasi nilai-nilai dari ideologi yang berkemabng di negara maju agar sejalan dengan globalisasi", s: 0},
+            {t: "C. Pancasila harus mampu menolak semua nilai-nilai budaya yang berasal dari luar dirinya", s: 0},
+            {t: "D. Pancasila digunakan sebagai penyaring informasi dan menjaga nilai-nilai bangsa Indonesia agar tetap sejalan dengan globalisasi", s: 5},
+            {t: "E. Pancasila harus mampu menyesuaikan diri dengan paham atau ideologi yang banyak dianut oleh masyarakat dunia", s: 0}
+        ],
+        p: "Jawaban : D Pembahasan : Pancasila, ideologi negara Indonesia, memainkan peran penting dalam era globalisasi untuk menjaga identitas dan karakter bangsa. Pancasila berfungsi sebagai filter budaya dan nilai-nilai yang membantu Indonesia beradaptasi dengan perubahan global tanpa kehilangan jati diri."
+    },
+    {
+        q: "48. Pada hakikatnya pembangunan nasional berdasarkan Pancasila adalah pembangunan manusia Indonesia seluruhnya dan pembangunan masyarakat Indonesia seluruhnya dengan tujuan terciptanya keselarasan, keserasian, keseimbangan, dan kebulatan yang uruh dalam seluruh kegiatan pembangunan. Berdasarkan hal tersebut fungsi Pancasila dalam proses pembangunan manusia Indonesia yang berkarakter adalah ….",
+        opts: [
+            {t: "A. Cita cita dalam pembangunan nasional yangmensejahterakan rakyat", s: 0},
+            {t: "B. Pedoman bagi generasi muda dalam memperkuat jati diri bangsa", s: 5},
+            {t: "C. Sumber dari segala sumber hukum yang manaungi kehidupan", s: 0},
+            {t: "D. Sarana pencapaian tujuan nasional mencapai masyarakat adil dan makmur", s: 0},
+            {t: "E. Acuan hukum dalam pembuatan kebijakan publik dan kebijakan nasional", s: 0}
+        ],
+        p: "Jawaban : B Pembahasan : Pancasila sebagai paradigma pembangunan berarti Pancasila berisi anggapan-anggapan dasar yang merupakan kerangka keyakinan yang berfungsi sebagai acuan, pedoman dalam perencanaan, pelaksanaan, pengawasan, dan pemanfaatan hasil-hasil pembangunan nasional. Dalam hal karakter berarti sifat atau sikap dalam mengimplementasikan nilai-nilai pancasila dalam pembangunan khususnya pembangunan manusia"
+    },
+    {
+        q: "49. Pancasila sebagai perjanjian luhur bangsa Indonesia memiliki arti ….",
+        opts: [
+            {t: "A. Melindungi segenap bangsa dan seluruh tumpah darah Indonesia, memajukan kesejahteraan umum dan mencerdaskan kehidupan bangsa", s: 0},
+            {t: "B. Pancasila yang ada sejak negara Indonesia berdiri dan kemerdekaan bangsa Indonesia sebagai perwujudan dari hak asasi manusia", s: 5},
+            {t: "C. Pancasila sebagai pemersatu bangsa Indonesia yang serba majemuk", s: 0},
+            {t: "D. Pancasila sebagai dasar untuk mengatur pemerintahan negara atau untuk mengatur penyelenggaraan negara", s: 0},
+            {t: "E. Pancasila sebagai pedoman tingkah laku atau petunjuk bagi setiap warga negara Indonesia", s: 0}
+        ],
+        p: "Jawaban B Pembahasan : Pancasila sebagai perjanjian luhur memiliki makna bahwa Pancasila merupakan hasil perumusan dari founding father. Penggalian nilai-nilai luhur yang disepakati tersebut di finalisasi dalam sidang PPKI I 18 Agustus 1945 yang menandakan nilai pancasila sudah ada sejak awal kemerdekaan.."
+    },
+    {
+        q: "50. Setiap bangsa di dunia memiliki keunikan tersendiri dari bangsa-bangsa lainnya. Melalui hal tersebut kita dapat saling mengenal antar bangsa-bangsa tersebut. Keragaman suatu bangsa adalah sebuah kekayaan yang sangat besar nilainya dalam upaya memperkuat nilai persatuan. Bangsa Indonesia terlahir sebagai bangsa majemuk yang multikulturalis. Aneka ragam budaya dalam wujud adat istiadat, bahasa lokal atau daerah bahkan agama dan kepercayaan yang dianut masyarakatnya menjadi ciri yang mewarnai kehidupan bangsa yang tersebar di seluruh bentangan wilayah kepulauan Nusantara. Keanekaragaman budaya yang dipadu dengan keterpisahan geografik sebagai ruang hidupnya menjadikan bangs aini sebagai satusatunya bangsa dengan tingkat keunikan tertinggi. Oleh karena itu, maka perlu setiap warga negara menjaga kemajemukan tersebut agar dapat hidup berdampingan dengan damai. Bila hal tersebut dapat diwujudkan maka Indonesia bukan tidak mungkin akan menjadi bangsa yang kuat di dunia dengan karakter kemajemukan yang dimilikinya sebagai bagian dari kekayaan bangsa. Salah satu bentuk praktis yang dapat dilakukan oleh warga negara dalam menjaga kebhinekaan bangsa adalah ….",
+        opts: [
+            {t: "A. Meningkatkan kesadaran hukum terhadap segala kebijakan negara yang berlaku bagi seluruh warga negara tanpa terkecuali bagi seluruh suku-suku di nusantara", s: 0},
+            {t: "B. Memperkuat jiwa kecintaan terhadap bangsa Indonesia dengan melaksanakan hak dan kewajiban sebagai warga negara dari berbagai suku-suku di Nusantara", s: 0},
+            {t: "C. Meningkatkan kemampuan berbahasa Indonesia dan melakukan kampanye Bahasa Indonesia di seluruh wilayah Nusantara kepada seluruh suku di nusantara", s: 0},
+            {t: "D. Ikut serta dalam berbagai kegiatan masyarakat dengan ragam suku dalam upaya membangun lingkungan baik pembangunan manusia maupun sarana dan prasarananya", s: 5},
+            {t: "E. Melakukan pembinaan kesetiakawanan antar warga negara dalam menciptakan kehidupan yang aman dan damai di wilayah Indonesia", s: 0}
+        ],
+        p: "Jawaban : D Pembahasan : Bentuk praktis yang bisa dilakukan oleh masyarakat adalah ikut serta dalam berbagai kegiatan masyarakat. Apabila dilihat dari berbagai jawaban lain hal-hal tersebut hanya dapat dilakukan oleh pemerintah atau kelompok yang lebih besar."
+    }
+    ];
+
+    function startQuiz() {
+        if(!document.getElementById('userName').value) return alert("Isi nama dulu!");
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('quiz-screen').style.display = 'block';
+        showQuestion();
+        renderGrid();
+        timerInterval = setInterval(updateTimer, 1000);
+    }
+
+    function updateTimer() {
+        if (isFinished) return;
+        let m = Math.floor(timeLeft/60), s = timeLeft%60;
+        document.getElementById('timer').innerText = `${m}:${s<10?'0'+s:s}`;
+        if(timeLeft <= 0) finish();
+        timeLeft--;
+    }
+
+    function showQuestion() {
+        const item = rawData[currentIdx];
+        let html = `<div class="question-box">
+            <p><b>Soal ${currentIdx+1}</b></p>
+            <p>${item.q}</p>
+            ${item.opts.map((o, i) => `
+                <div class="option ${answers[currentIdx]===i?'selected':''}" onclick="selectOpt(${i})">
+                    ${o.t}
+                </div>
+            `).join('')}
+        </div>`;
+        document.getElementById('question-container').innerHTML = html;
+    }
+
+    function selectOpt(i) {
+        answers[currentIdx] = i;
+        showQuestion();
+        renderGrid();
+        if (currentIdx < rawData.length - 1) {
+            setTimeout(() => {
+                currentIdx++;
+                showQuestion();
+                renderGrid();
+            }, 300);
+        }
+    }
+
+    function renderGrid() {
+        let html = "";
+        rawData.forEach((_, i) => {
+            let cls = i === currentIdx ? 'active' : (answers[i] !== undefined ? 'answered' : '');
+            html += `<div class="nav-item ${cls}" onclick="jump(${i})">${i+1}</div>`;
+        });
+        document.getElementById('grid-nav').innerHTML = html;
+    }
+
+    function jump(i) { currentIdx = i; showQuestion(); renderGrid(); }
+    function next() { if(currentIdx < rawData.length-1) jump(currentIdx+1); }
+    function prev() { if(currentIdx > 0) jump(currentIdx-1); }
+
+    function tryFinish() { if(confirm("Selesai dan kirim jawaban?")) finish(); }
+
+    function finish() {
+        if (isFinished) return;
+        isFinished = true;
+        clearInterval(timerInterval);
+        let totalPoin = 0; 
+        let reviewHtml = "";
+        rawData.forEach((item, idx) => {
+            let ans = answers[idx];
+            let isCorrect = (
+                ans !== undefined &&
+                item.opts &&
+                item.opts[ans] &&
+                Number(item.opts[ans].s) === 5
+            );
+
+            if (isCorrect) totalPoin += 5;
+
+            const huruf = ["A","B","C","D","E"];
+
+            let jawabanUser =
+                answers[idx] !== undefined
+                    ? huruf[answers[idx]]
+                    : "-";
+
+            let jawabanBenar =
+                huruf[item.opts.findIndex(o => Number(o.s) === 5)];
+
+            reviewHtml += `
+<div class="review-item" style="text-align:left; margin-top:20px; padding:15px; border:1px solid #ddd; border-radius:10px;">
+    <div>
+        <b>${item.q}</b>
+    </div>
+
+    <div style="margin-top:6px;">
+        Jawaban Anda :
+        <b>${jawabanUser}</b>
+    </div>
+
+    <div>
+        Jawaban Benar :
+        <b>${jawabanBenar}</b>
+    </div>
+
+    <div style="margin-top:8px;">
+        Pembahasan:
+        ${item.p}
+    </div>
+</div>
+`;
+        });
+        let skorAkhir = (totalPoin / 2.5).toFixed(1);
+        document.getElementById('quiz-screen').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'block';
+        document.getElementById('final-score').innerText = skorAkhir;
+        document.getElementById('display-name').innerText = document.getElementById('userName').value.toUpperCase();
+        document.getElementById('review-area').innerHTML = reviewHtml;
+        window.scrollTo(0,0);
+        sendToSheet(skorAkhir);
+    }
+
+    function sendToSheet(skor) {
+        if(SCRIPT_URL === "URL_DI_SINI") return;
+        fetch(SCRIPT_URL, { method: "POST", mode: "no-cors", body: JSON.stringify({ nama: document.getElementById('userName').value, skor: skor }) });
+    }
+
+    function downloadPDF() {
+        const { jsPDF } = window.jspdf;
+        html2canvas(document.getElementById('result-screen'), { scale: 2 }).then(canvas => {
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            pdf.addImage(imgData, 'PNG', 0, 0, 210, (canvas.height * 210) / canvas.width);
+            pdf.save("Hasil_TWK.pdf");
+        });
+    }
+</script>
+
+<footer style="text-align: center; padding: 20px; color: #7f8c8d; font-size: 0.8rem; border-top: 1px solid #eee; margin-top: 50px;">
+    Sistem CAT ini dikembangkan dan dibuat sepenuhnya oleh <b>Persona Research & Consulting @2026</b>
+</footer>
+
+</body>
+</html>
